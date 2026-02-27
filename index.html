@@ -1,0 +1,1326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>A Quest Awaits...</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=MedievalSharp&family=Uncial+Antiqua&display=swap" rel="stylesheet">
+  <style>
+    /* ── Reset & Base ── */
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      background: radial-gradient(ellipse at 50% 80%, #1a1a2e, #0a0a15 70%);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      font-family: 'MedievalSharp', cursive;
+      color: #f0e6d3;
+      transition: filter 1.5s ease;
+    }
+
+    body.state-responded-decline {
+      filter: grayscale(0.5) brightness(0.7);
+    }
+
+    /* ── SVG Filter for Parchment Grain ── */
+    .svg-filters { position: absolute; width: 0; height: 0; }
+
+    /* ── Ambient Particles ── */
+    #particles-container {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .ambient-particle {
+      position: absolute;
+      width: 4px;
+      height: 4px;
+      background: radial-gradient(circle, rgba(255, 215, 100, 0.9), transparent);
+      border-radius: 50%;
+      animation: floatParticle var(--duration) var(--delay) infinite ease-in-out;
+      opacity: 0;
+    }
+
+    @keyframes floatParticle {
+      0% { transform: translate(0, 0) scale(0); opacity: 0; }
+      15% { opacity: var(--max-opacity, 0.8); transform: scale(1); }
+      85% { opacity: var(--max-opacity, 0.8); }
+      100% { transform: translate(var(--dx), var(--dy)) scale(0); opacity: 0; }
+    }
+
+    /* ── Scene ── */
+    #scene {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 2;
+    }
+
+    /* ── Chest Wrapper ── */
+    #chest-wrapper {
+      position: relative;
+      cursor: pointer;
+      perspective: 800px;
+      margin-bottom: 30px;
+    }
+
+    body.state-letter-open #chest-wrapper,
+    body.state-responded #chest-wrapper,
+    body.state-responded-decline #chest-wrapper {
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.6s ease;
+    }
+
+    /* ── Chest Glow ── */
+    #chest-glow {
+      position: absolute;
+      bottom: -30px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 250px;
+      height: 80px;
+      background: radial-gradient(ellipse, rgba(255, 200, 50, 0.4), transparent 70%);
+      border-radius: 50%;
+      animation: glowPulse 2.5s infinite ease-in-out;
+      z-index: -1;
+    }
+
+    @keyframes glowPulse {
+      0%, 100% { opacity: 0.5; transform: translateX(-50%) scale(1); }
+      50% { opacity: 1; transform: translateX(-50%) scale(1.15); }
+    }
+
+    /* ── Pixel Art Chest ── */
+    .pixel-canvas {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      display: block;
+    }
+
+    #chest {
+      width: 192px;
+      height: 148px;
+      position: relative;
+      animation: chestBob 3s infinite ease-in-out;
+    }
+
+    @keyframes chestBob {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+
+    body.state-chest-open #chest,
+    body.state-letter-rise #chest,
+    body.state-letter-open #chest {
+      animation: none;
+      transform: translateY(0);
+    }
+
+    #chest-body-canvas {
+      width: 192px;
+      height: 104px;
+      position: absolute;
+      bottom: 0;
+      filter: drop-shadow(0 6px 12px rgba(0,0,0,0.5));
+    }
+
+    /* ── Chest Lid ── */
+    .chest-lid-wrapper {
+      position: absolute;
+      bottom: 88px;
+      width: 192px;
+      height: 64px;
+      transform-origin: bottom center;
+      transition: transform 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+      z-index: 1;
+    }
+
+    #chest-lid-canvas {
+      width: 192px;
+      height: 64px;
+      filter: drop-shadow(0 -2px 6px rgba(0,0,0,0.3));
+    }
+
+    body.state-chest-open .chest-lid-wrapper,
+    body.state-letter-rise .chest-lid-wrapper,
+    body.state-letter-open .chest-lid-wrapper,
+    body.state-responded .chest-lid-wrapper,
+    body.state-responded-decline .chest-lid-wrapper {
+      transform: rotateX(-100deg);
+    }
+
+    /* Interior glow when open */
+    #chest-interior-glow {
+      position: absolute;
+      bottom: 80px;
+      left: 10%;
+      width: 80%;
+      height: 30px;
+      background: radial-gradient(ellipse, rgba(255, 210, 80, 0.7), rgba(255, 180, 50, 0.3) 50%, transparent 80%);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.5s ease;
+    }
+
+    body.state-chest-open #chest-interior-glow,
+    body.state-letter-rise #chest-interior-glow {
+      opacity: 1;
+    }
+
+    /* ── Chest Lock ── */
+    .chest-lock {
+      position: absolute;
+      bottom: 80px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 5;
+      transition: all 0.4s ease;
+    }
+
+    #chest-lock-canvas {
+      width: 32px;
+      height: 44px;
+    }
+
+    body.state-chest-open .chest-lock,
+    body.state-letter-rise .chest-lock,
+    body.state-letter-open .chest-lock,
+    body.state-responded .chest-lock,
+    body.state-responded-decline .chest-lock {
+      transform: translateX(-50%) translateY(20px) rotate(25deg);
+      opacity: 0;
+    }
+
+    /* ── Loot Burst ── */
+    #loot-burst {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%) translateY(-30px);
+      width: 300px;
+      height: 300px;
+      background: radial-gradient(circle, rgba(255, 215, 80, 0.6), rgba(255, 180, 50, 0.2) 40%, transparent 70%);
+      border-radius: 50%;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body.state-chest-open #loot-burst,
+    body.state-letter-rise #loot-burst {
+      animation: lootBurst 1.2s ease-out forwards;
+    }
+
+    @keyframes lootBurst {
+      0% { opacity: 0; transform: translateX(-50%) translateY(-30px) scale(0.3); }
+      30% { opacity: 1; }
+      100% { opacity: 0; transform: translateX(-50%) translateY(-30px) scale(1.5); }
+    }
+
+    /* ── Burst Particles ── */
+    .burst-particle {
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    /* ── Letter Container (scroll rising from chest) ── */
+    #letter-container {
+      position: absolute;
+      top: -20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(60px) scale(0);
+      width: 80px;
+      height: 100px;
+      cursor: pointer;
+      opacity: 0;
+      transition: all 0.8s cubic-bezier(0.34, 1.2, 0.64, 1);
+      z-index: 6;
+    }
+
+    body.state-letter-rise #letter-container {
+      transform: translateX(-50%) translateY(-40px) scale(1);
+      opacity: 1;
+    }
+
+    .scroll-body {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(180deg, #f4e4c1, #dcc89a);
+      border-radius: 4px;
+      border: 2px solid #b8953a;
+      box-shadow:
+        0 0 20px rgba(255, 200, 80, 0.5),
+        inset 0 0 15px rgba(180, 140, 60, 0.2);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .scroll-body::before,
+    .scroll-body::after {
+      content: '';
+      position: absolute;
+      left: -6px;
+      right: -6px;
+      height: 14px;
+      background: linear-gradient(90deg, #8B6914, #D4A527, #F0C850, #D4A527, #8B6914);
+      border-radius: 7px;
+      box-shadow: 0 0 6px rgba(212, 165, 39, 0.6);
+    }
+    .scroll-body::before { top: -4px; }
+    .scroll-body::after { bottom: -4px; }
+
+    .scroll-seal {
+      width: 30px;
+      height: 30px;
+      background: radial-gradient(circle, #e63946, #9d0208);
+      border-radius: 50%;
+      border: 2px solid #6a040f;
+      box-shadow: 0 0 10px rgba(230, 57, 70, 0.5);
+      z-index: 1;
+    }
+
+    .scroll-seal::after {
+      content: 'D';
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      font-family: 'Cinzel Decorative', serif;
+      color: #ffd700;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    body.state-letter-rise #letter-container .scroll-body {
+      animation: scrollShimmer 2s infinite ease-in-out;
+    }
+
+    @keyframes scrollShimmer {
+      0%, 100% { box-shadow: 0 0 20px rgba(255, 200, 80, 0.5), inset 0 0 15px rgba(180, 140, 60, 0.2); }
+      50% { box-shadow: 0 0 35px rgba(255, 200, 80, 0.8), inset 0 0 20px rgba(180, 140, 60, 0.3); }
+    }
+
+    /* ── Click Prompt ── */
+    #click-prompt {
+      font-family: 'Uncial Antiqua', cursive;
+      font-size: 1.2rem;
+      color: #d4a527;
+      text-shadow: 0 0 15px rgba(212, 165, 39, 0.5);
+      animation: promptPulse 2.5s infinite ease-in-out;
+      text-align: center;
+      padding: 0 20px;
+    }
+
+    @keyframes promptPulse {
+      0%, 100% { opacity: 0.7; }
+      50% { opacity: 1; }
+    }
+
+    body.state-letter-open #click-prompt,
+    body.state-responded #click-prompt,
+    body.state-responded-decline #click-prompt {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+    }
+
+    body.state-responded #scene,
+    body.state-responded-decline #scene {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.6s ease;
+    }
+
+    /* ── Fullscreen Letter Overlay ── */
+    #letter-overlay {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(5, 5, 15, 0.85);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.6s ease;
+      padding: 20px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    body.state-letter-open #letter-overlay {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* ── Parchment ── */
+    #letter-fullscreen {
+      width: 100%;
+      max-width: 620px;
+      background:
+        radial-gradient(circle at 20% 30%, rgba(160, 120, 60, 0.12), transparent 50%),
+        radial-gradient(circle at 80% 70%, rgba(160, 120, 60, 0.1), transparent 50%),
+        radial-gradient(circle at 50% 10%, rgba(140, 100, 50, 0.08), transparent 40%),
+        linear-gradient(180deg, #f4e4c1 0%, #eddcb0 30%, #dcc89a 70%, #cfb888 100%);
+      border-radius: 8px;
+      padding: 50px 45px;
+      position: relative;
+      box-shadow:
+        inset 0 0 40px rgba(120, 80, 30, 0.25),
+        inset 0 0 80px rgba(100, 60, 20, 0.1),
+        0 20px 60px rgba(0, 0, 0, 0.5),
+        0 0 30px rgba(212, 165, 39, 0.2);
+      transform: scaleY(0);
+      transform-origin: top center;
+      transition: transform 0.7s cubic-bezier(0.34, 1.2, 0.64, 1);
+      filter: url(#parchment-grain);
+      margin: auto;
+      flex-shrink: 0;
+    }
+
+    body.state-letter-open #letter-fullscreen {
+      transform: scaleY(1);
+    }
+
+    /* Parchment torn edges */
+    #letter-fullscreen::before {
+      content: '';
+      position: absolute;
+      top: -2px; left: -2px; right: -2px; bottom: -2px;
+      border: 3px solid #b8953a;
+      border-radius: 10px;
+      pointer-events: none;
+    }
+
+    /* ── Letter Text ── */
+    .letter-title {
+      font-family: 'Cinzel Decorative', serif;
+      font-size: 1.4rem;
+      font-weight: 900;
+      color: #4a1e00;
+      text-align: center;
+      margin-bottom: 6px;
+      opacity: 0;
+      transform: translateY(15px);
+      line-height: 1.4;
+      text-shadow: 0 1px 2px rgba(180, 140, 60, 0.3);
+    }
+
+    .letter-subtitle {
+      font-family: 'Uncial Antiqua', cursive;
+      font-size: 0.95rem;
+      color: #8B6914;
+      text-align: center;
+      margin-bottom: 30px;
+      opacity: 0;
+      transform: translateY(15px);
+    }
+
+    .letter-divider {
+      width: 60%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #b8953a, transparent);
+      margin: 0 auto 25px;
+      opacity: 0;
+    }
+
+    .letter-line {
+      font-family: 'MedievalSharp', cursive;
+      font-size: 1.05rem;
+      color: #3d1f0a;
+      line-height: 1.7;
+      margin-bottom: 8px;
+      opacity: 0;
+      transform: translateY(15px);
+    }
+
+    .letter-line.greeting {
+      font-family: 'Uncial Antiqua', cursive;
+      font-size: 1.15rem;
+      color: #5c2e0a;
+      margin-bottom: 18px;
+    }
+
+    .letter-line.highlight {
+      font-family: 'Cinzel Decorative', serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #7B3A10;
+      text-align: center;
+      margin: 20px 0;
+      text-shadow: 0 1px 1px rgba(180, 140, 60, 0.2);
+    }
+
+    .letter-line.question {
+      font-family: 'Cinzel Decorative', serif;
+      font-size: 1.15rem;
+      color: #5c2e0a;
+      text-align: center;
+      margin: 25px 0 15px;
+      font-weight: 700;
+    }
+
+    .letter-line.signature {
+      text-align: right;
+      margin-top: 25px;
+      font-style: italic;
+    }
+
+    .letter-line.sign-name {
+      text-align: right;
+      font-family: 'Cinzel Decorative', serif;
+      font-size: 1.1rem;
+      color: #5c2e0a;
+    }
+
+    body.state-letter-open .letter-reveal {
+      animation: revealLine 0.5s ease forwards;
+      animation-delay: var(--reveal-delay);
+    }
+
+    @keyframes revealLine {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Buttons ── */
+    .button-container {
+      display: flex;
+      gap: 20px;
+      justify-content: center;
+      margin-top: 35px;
+      flex-wrap: wrap;
+      opacity: 0;
+      transform: translateY(15px);
+    }
+
+    .rpg-btn {
+      font-family: 'Cinzel Decorative', serif;
+      font-size: 1rem;
+      font-weight: 700;
+      padding: 14px 32px;
+      border: 2px solid;
+      border-radius: 6px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.3s ease;
+      min-width: 180px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .rpg-btn::before {
+      content: '';
+      position: absolute;
+      top: 0; left: -100%;
+      width: 100%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent);
+      transition: left 0.5s ease;
+    }
+
+    .rpg-btn:hover::before {
+      left: 100%;
+    }
+
+    .btn-accept {
+      background: linear-gradient(180deg, #2d6a1e, #1a4a10);
+      border-color: #4CAF50;
+      color: #c8e6c9;
+      box-shadow: 0 0 15px rgba(76, 175, 80, 0.3), inset 0 1px 0 rgba(255,255,255,0.1);
+    }
+
+    .btn-accept:hover {
+      background: linear-gradient(180deg, #388e3c, #2d6a1e);
+      box-shadow: 0 0 25px rgba(76, 175, 80, 0.5), inset 0 1px 0 rgba(255,255,255,0.15);
+      transform: translateY(-2px);
+    }
+
+    .btn-decline {
+      background: linear-gradient(180deg, #6b4040, #4d2525);
+      border-color: #a06060;
+      color: #f0d0d0;
+      box-shadow: 0 0 10px rgba(160, 96, 96, 0.3), inset 0 1px 0 rgba(255,255,255,0.08);
+    }
+
+    .btn-decline:hover {
+      background: linear-gradient(180deg, #7d4e4e, #6b4040);
+      box-shadow: 0 0 18px rgba(160, 96, 96, 0.4);
+      transform: translateY(-2px);
+    }
+
+    .rpg-btn:active { transform: translateY(1px); }
+
+    /* ── Response Overlay ── */
+    #response-overlay {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: radial-gradient(ellipse at 50% 80%, #1a1a2e, #0a0a15 70%);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 200;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.8s ease;
+      padding: 30px;
+      text-align: center;
+    }
+
+    body.state-responded #response-overlay,
+    body.state-responded-decline #response-overlay {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .response-icon {
+      font-size: 4rem;
+      margin-bottom: 20px;
+      animation: iconBounce 0.8s ease;
+    }
+
+    @keyframes iconBounce {
+      0% { transform: scale(0); }
+      50% { transform: scale(1.3); }
+      70% { transform: scale(0.9); }
+      100% { transform: scale(1); }
+    }
+
+    .response-title {
+      font-family: 'Cinzel Decorative', serif;
+      font-size: 2rem;
+      margin-bottom: 15px;
+    }
+
+    .response-message {
+      font-family: 'MedievalSharp', cursive;
+      font-size: 1.15rem;
+      max-width: 500px;
+      line-height: 1.6;
+      opacity: 0.9;
+    }
+
+    .response-accept .response-title {
+      color: #ffd700;
+      text-shadow: 0 0 30px rgba(255, 215, 0, 0.5);
+    }
+
+    .response-decline .response-title {
+      color: #a0a0a0;
+    }
+
+    .response-decline .response-message {
+      color: #b0b0b0;
+    }
+
+    #email-status {
+      margin-top: 20px;
+      font-size: 0.9rem;
+      opacity: 0.7;
+    }
+
+    #email-status a {
+      color: #d4a527;
+    }
+
+    /* ── Celebration Particles ── */
+    .celebration-particle {
+      position: fixed;
+      pointer-events: none;
+      z-index: 250;
+      border-radius: 2px;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 768px) {
+      #chest { transform: scale(0.85); }
+      @keyframes chestBob {
+        0%, 100% { transform: scale(0.85) translateY(0); }
+        50% { transform: scale(0.85) translateY(-8px); }
+      }
+      body.state-chest-open #chest,
+      body.state-letter-rise #chest,
+      body.state-letter-open #chest { animation: none; transform: scale(0.85); }
+      #click-prompt { font-size: 1rem; }
+      #letter-fullscreen { padding: 35px 28px; }
+      .letter-title { font-size: 1.2rem; }
+      .letter-line { font-size: 0.95rem; }
+      .rpg-btn { min-width: 150px; padding: 12px 24px; font-size: 0.9rem; }
+      .response-title { font-size: 1.5rem; }
+    }
+
+    @media (max-width: 480px) {
+      #chest { transform: scale(0.7); }
+      @keyframes chestBob {
+        0%, 100% { transform: scale(0.7) translateY(0); }
+        50% { transform: scale(0.7) translateY(-8px); }
+      }
+      body.state-chest-open #chest,
+      body.state-letter-rise #chest,
+      body.state-letter-open #chest { animation: none; transform: scale(0.7); }
+      #letter-fullscreen { padding: 25px 18px; }
+      .letter-title { font-size: 1rem; }
+      .letter-subtitle { font-size: 0.85rem; }
+      .letter-line { font-size: 0.9rem; }
+      .letter-line.highlight { font-size: 0.95rem; }
+      .rpg-btn { min-width: 130px; padding: 12px 20px; font-size: 0.85rem; }
+      .button-container { gap: 12px; }
+    }
+
+    /* ── Loading State ── */
+    .rpg-btn.loading {
+      opacity: 0.7;
+      pointer-events: none;
+    }
+
+    .rpg-btn.loading::after {
+      content: '...';
+      animation: loadDots 1s infinite;
+    }
+
+    @keyframes loadDots {
+      0% { content: '.'; }
+      33% { content: '..'; }
+      66% { content: '...'; }
+    }
+  </style>
+</head>
+<body class="state-idle">
+
+  <!-- SVG Filter for Parchment Grain -->
+  <svg class="svg-filters">
+    <filter id="parchment-grain">
+      <feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="4" stitchTiles="stitch" result="noise"/>
+      <feDiffuseLighting in="noise" lighting-color="#f4e4c1" surfaceScale="1.5" result="lit">
+        <feDistantLight azimuth="45" elevation="55"/>
+      </feDiffuseLighting>
+      <feComposite in="SourceGraphic" in2="lit" operator="arithmetic" k1="0.8" k2="0.3" k3="0" k4="0"/>
+    </filter>
+  </svg>
+
+  <!-- Ambient Particles -->
+  <div id="particles-container"></div>
+
+  <!-- Main Scene -->
+  <div id="scene">
+    <div id="chest-wrapper" onclick="handleChestClick()">
+      <div id="chest-glow"></div>
+      <div id="chest">
+        <div class="chest-lid-wrapper">
+          <canvas id="chest-lid-canvas" class="pixel-canvas"></canvas>
+        </div>
+        <div id="chest-interior-glow"></div>
+        <canvas id="chest-body-canvas" class="pixel-canvas"></canvas>
+        <div class="chest-lock">
+          <canvas id="chest-lock-canvas" class="pixel-canvas"></canvas>
+        </div>
+      </div>
+      <div id="loot-burst"></div>
+      <div id="letter-container" onclick="handleScrollClick(event)">
+        <div class="scroll-body">
+          <div class="scroll-seal"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="click-prompt">Click the chest to discover what awaits...</div>
+  </div>
+
+  <!-- Fullscreen Letter Overlay -->
+  <div id="letter-overlay">
+    <div id="letter-fullscreen">
+      <div class="letter-title letter-reveal" style="--reveal-delay: 0.3s">~ A Summons of Great Import ~</div>
+      <div class="letter-subtitle letter-reveal" style="--reveal-delay: 0.5s">By decree of the Order of the Eternal Bond</div>
+      <div class="letter-divider letter-reveal" style="--reveal-delay: 0.7s"></div>
+
+      <div class="letter-line greeting letter-reveal" style="--reveal-delay: 0.9s">Hear ye, Daniel Pedroza,</div>
+
+      <div class="letter-line letter-reveal" style="--reveal-delay: 1.1s">A great quest lies before thee &mdash; one that no ordinary adventurer could undertake. The fates have spoken, and thy name has been inscribed upon the sacred scrolls of destiny.</div>
+
+      <div class="letter-line letter-reveal" style="--reveal-delay: 1.4s">On a day yet to dawn, thy brother <strong>Daelyn Pedroza</strong> shall embark upon the most legendary journey of his life &mdash; the binding of two souls in the sacred covenant of marriage.</div>
+
+      <div class="letter-line highlight letter-reveal" style="--reveal-delay: 1.7s">But no hero ventures forth alone.</div>
+
+      <div class="letter-line letter-reveal" style="--reveal-delay: 2.0s">He calls upon thee &mdash; his brother, his ally, his fellow warrior through every chapter of this grand adventure &mdash; to stand beside him as his</div>
+
+      <div class="letter-line highlight letter-reveal" style="--reveal-delay: 2.3s">&#9876; GROOMSMAN &#9876;</div>
+
+      <div class="letter-line question letter-reveal" style="--reveal-delay: 2.6s">Wilt thou accept this quest?</div>
+
+      <div class="letter-line letter-reveal" style="--reveal-delay: 2.9s">The road ahead promises laughter, brotherhood, and memories forged in the fires of celebration. Your presence at his side would be the greatest treasure of all.</div>
+
+      <div class="letter-line letter-reveal" style="--reveal-delay: 3.2s"><em>May your sword stay sharp and your heart stay true.</em></div>
+
+      <div class="letter-line signature letter-reveal" style="--reveal-delay: 3.5s">With honor and love,</div>
+      <div class="letter-line sign-name letter-reveal" style="--reveal-delay: 3.7s">Daelyn</div>
+
+      <!-- Buttons -->
+      <div class="button-container letter-reveal" style="--reveal-delay: 4.0s">
+        <button class="rpg-btn btn-accept" onclick="handleResponse('accept')">&#9876; Accept Quest</button>
+        <button class="rpg-btn btn-decline" onclick="handleResponse('decline')">Respectfully Decline</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Response Overlay -->
+  <div id="response-overlay">
+    <div id="response-content"></div>
+  </div>
+
+  <script>
+
+    // ══════════════════════════════════════════════════════
+    //  State Machine
+    // ══════════════════════════════════════════════════════
+    const STATES = {
+      IDLE: 'state-idle',
+      CHEST_OPEN: 'state-chest-open',
+      LETTER_RISE: 'state-letter-rise',
+      LETTER_OPEN: 'state-letter-open',
+      RESPONDED: 'state-responded',
+      RESPONDED_DECLINE: 'state-responded-decline'
+    };
+
+    let currentState = STATES.IDLE;
+
+    function setState(newState) {
+      document.body.classList.remove(currentState);
+      currentState = newState;
+      document.body.classList.add(currentState);
+    }
+
+    // ══════════════════════════════════════════════════════
+    //  Chest Click
+    // ══════════════════════════════════════════════════════
+    function handleChestClick() {
+      if (currentState !== STATES.IDLE) return;
+
+      setState(STATES.CHEST_OPEN);
+      spawnBurstParticles(30);
+
+      // Auto-transition to letter rise after 1.5s
+      setTimeout(() => {
+        setState(STATES.LETTER_RISE);
+        document.getElementById('click-prompt').textContent = 'Open the enchanted scroll...';
+      }, 1500);
+    }
+
+    // ══════════════════════════════════════════════════════
+    //  Scroll Click
+    // ══════════════════════════════════════════════════════
+    function handleScrollClick(e) {
+      e.stopPropagation();
+      if (currentState !== STATES.LETTER_RISE) return;
+
+      setState(STATES.LETTER_OPEN);
+    }
+
+    // ══════════════════════════════════════════════════════
+    //  Response Handler
+    // ══════════════════════════════════════════════════════
+    function handleResponse(decision) {
+      const buttons = document.querySelectorAll('.rpg-btn');
+      buttons.forEach(btn => btn.classList.add('loading'));
+
+      const isAccept = decision === 'accept';
+      const responseText = isAccept
+        ? 'Daniel has ACCEPTED the quest to stand as Groomsman!'
+        : 'Daniel has respectfully declined the quest.';
+
+      // Send email
+      sendEmail(decision, responseText).then(success => {
+        if (isAccept) {
+          setState(STATES.RESPONDED);
+          spawnCelebrationParticles();
+        } else {
+          setState(STATES.RESPONDED_DECLINE);
+        }
+
+        showResponseScreen(isAccept, success);
+      });
+    }
+
+    function showResponseScreen(isAccept, emailSuccess) {
+      const content = document.getElementById('response-content');
+
+      if (isAccept) {
+        content.className = 'response-accept';
+        content.innerHTML = `
+          <div class="response-icon">&#9876;</div>
+          <div class="response-title">Quest Accepted!</div>
+          <div class="response-message">
+            The brotherhood grows stronger! Daelyn will be overjoyed to have you
+            standing by his side on this legendary day. The adventure begins...
+          </div>
+          <div id="email-status">${emailSuccess
+            ? 'Your response has been sent by raven.'
+            : 'The raven got lost! <a href="mailto:daelyn@thex1.com?subject=Quest Accepted!&body=I accept the quest to be your groomsman!">Click here to send your response manually.</a>'
+          }</div>
+        `;
+      } else {
+        content.className = 'response-decline';
+        content.innerHTML = `
+          <div class="response-icon">&#128220;</div>
+          <div class="response-title">The Quest Continues...</div>
+          <div class="response-message">
+            Your decision is respected, noble one. Whatever path you walk,
+            know that the bond of brotherhood remains unbroken.
+            Daelyn understands, and the door remains open should your heart change.
+          </div>
+          <div id="email-status">${emailSuccess
+            ? 'Your response has been sent by raven.'
+            : 'The raven got lost! <a href="mailto:daelyn@thex1.com?subject=Quest Response&body=I must respectfully decline, but I wish you the best on your journey.">Click here to send your response manually.</a>'
+          }</div>
+        `;
+      }
+    }
+
+    // ══════════════════════════════════════════════════════
+    //  EmailJS Integration
+    // ══════════════════════════════════════════════════════
+    async function sendEmail(decision, responseText) {
+      try {
+        const res = await fetch('https://formsubmit.co/ajax/daelyn@thex1.com', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({
+            _subject: 'Groomsman Quest Response: ' + decision.toUpperCase(),
+            decision: decision,
+            response: responseText,
+            timestamp: new Date().toLocaleString()
+          })
+        });
+        const data = await res.json();
+        return data.success === 'true' || data.success === true;
+      } catch (err) {
+        console.error('FormSubmit error:', err);
+        return false;
+      }
+    }
+
+    // ══════════════════════════════════════════════════════
+    //  Pixel Art Chest Drawing
+    // ══════════════════════════════════════════════════════
+    function drawChestBody(canvas) {
+      const W = 48, H = 26;
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      const fill = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+      const dot = (x, y, c) => fill(x, y, 1, 1, c);
+
+      // Deep rich wood palette
+      const O  = '#0a0504';
+      const S  = '#140a04';
+      const D3 = '#241008';
+      const D2 = '#38180c';
+      const D1 = '#4c2410';
+      const W0 = '#603014';
+      const W1 = '#78401e';
+      const W2 = '#8c5228';
+      const W3 = '#a06434';
+      const W4 = '#b47840';
+      const W5 = '#c4884c';
+      // Gold palette
+      const GD = '#6c4c0c';
+      const G0 = '#8c6c14';
+      const G1 = '#ac8c1c';
+      const G2 = '#ccac2c';
+      const G3 = '#e8c83c';
+      const G4 = '#f8e060';
+      // Interior
+      const IN = '#140c06';
+      const IG = '#281408';
+
+      // === INTERIOR (rows 0-3, hidden by lid) ===
+      fill(0, 0, W, 4, O);
+      fill(1, 0, W-2, 3, IN);
+      fill(2, 1, W-4, 1, IG);
+      for (let x = 4; x < W-4; x += 3) dot(x, 1, '#3c2410');
+
+      // === FRONT FACE OUTLINE (rows 3-25) ===
+      fill(0, 3, W, H-3, O);
+
+      // === WOOD FILL ===
+      fill(1, 4, W-2, H-5, W1);
+
+      // Plank rows: each plank is 3px tall with gradient (light top → dark bottom)
+      const plankStarts = [4, 7, 10, 13, 16, 19, 22];
+      plankStarts.forEach((py, i) => {
+        if (py + 2 >= H) return;
+        const base = i % 2 === 0 ? W1 : W0;
+        const hi = i % 2 === 0 ? W2 : W1;
+        const lo = i % 2 === 0 ? W0 : D1;
+        fill(2, py, W-4, 1, hi);      // top of plank - lighter
+        fill(2, py+1, W-4, 1, base);  // middle
+        if (py+2 < H-1) fill(2, py+2, W-4, 1, lo);  // bottom - darker
+      });
+
+      // Plank seam lines
+      [7, 10, 13, 16, 19, 22].forEach(y => {
+        if (y < H-1) fill(1, y, W-2, 1, D3);
+      });
+
+      // Wood grain: knots and streaks
+      const knots = [[8,5],[20,8],[35,5],[14,14],[30,17],[42,14],[7,20],[25,20],[38,23]];
+      knots.forEach(([x,y]) => {
+        if (x < W-2 && y < H-1) {
+          dot(x, y, D2);
+          dot(x+1, y, W3);
+        }
+      });
+      // Horizontal grain highlights
+      [5, 8, 11, 14, 17, 20, 23].forEach(y => {
+        if (y < H-1) {
+          for (let x = 3; x < W-3; x += 6) {
+            if (x < W-2) { dot(x, y, W3); dot(x+1, y, W4); }
+          }
+        }
+      });
+
+      // Left highlight edge
+      for (let y = 5; y < H-1; y++) dot(1, y, W3);
+      // Right shadow edge
+      for (let y = 5; y < H-1; y++) dot(W-2, y, D2);
+
+      // === TOP GOLD BAND (rows 4-5, thin!) ===
+      fill(1, 4, W-2, 1, G3);
+      fill(1, 5, W-2, 1, G0);
+      // Rivets
+      [6, 14, 22, 30, 38].forEach(x => { dot(x, 4, GD); dot(x, 5, G4); });
+
+      // === MIDDLE GOLD BAND (rows 13-14) ===
+      fill(1, 13, W-2, 1, G3);
+      fill(1, 14, W-2, 1, G0);
+      [6, 14, 22, 30, 38].forEach(x => { dot(x, 13, GD); dot(x, 14, G4); });
+
+      // === BOTTOM GOLD BAND (rows H-3 to H-2) ===
+      fill(1, H-3, W-2, 1, G3);
+      fill(1, H-2, W-2, 1, G0);
+      [6, 14, 22, 30, 38].forEach(x => { dot(x, H-3, GD); dot(x, H-2, G4); });
+
+      // === CORNER BRACKETS (small L-shapes) ===
+      // Top-left
+      fill(1, 6, 3, 1, G2); fill(1, 6, 1, 3, G2);
+      dot(1, 6, G3); dot(2, 7, GD);
+      // Top-right
+      fill(W-4, 6, 3, 1, G2); fill(W-2, 6, 1, 3, G2);
+      dot(W-2, 6, G1); dot(W-3, 7, GD);
+      // Bottom-left
+      fill(1, H-5, 3, 1, G2); fill(1, H-5, 1, 3, G2);
+      dot(1, H-5, G3); dot(2, H-4, GD);
+      // Bottom-right
+      fill(W-4, H-5, 3, 1, G2); fill(W-2, H-5, 1, 3, G2);
+      dot(W-2, H-5, G1); dot(W-3, H-4, GD);
+
+      // === FEET ===
+      fill(3, H-1, 3, 1, D2);
+      fill(W-6, H-1, 3, 1, D2);
+      fill(1, H-1, W-2, 1, S);
+    }
+
+    function drawChestLid(canvas) {
+      const W = 48, H = 16;
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      const fill = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+      const dot = (x, y, c) => fill(x, y, 1, 1, c);
+
+      const O  = '#0a0504';
+      const D2 = '#38180c';
+      const D1 = '#4c2410';
+      const W0 = '#643214';
+      const W1 = '#7c421e';
+      const W2 = '#905428';
+      const W3 = '#a86836';
+      const W4 = '#bc7c44';
+      const W5 = '#d09050';
+      const GD = '#6c4c0c';
+      const G0 = '#8c6c14';
+      const G1 = '#ac8c1c';
+      const G2 = '#ccac2c';
+      const G3 = '#e8c83c';
+      const G4 = '#f8e060';
+
+      // Dome arch indents per row
+      const arch = [5, 3, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+
+      // Outline
+      for (let y = 0; y < H; y++) {
+        const indent = arch[y] || 0;
+        fill(indent, y, W - indent * 2, 1, O);
+      }
+
+      // Wood fill with plank gradient
+      const plankStarts = [1, 4, 7, 10, 13];
+      for (let y = 1; y < H - 1; y++) {
+        const indent = (arch[y] || 0) + 1;
+        const plankIdx = plankStarts.findIndex((s,i) => y >= s && y < (plankStarts[i+1] || H));
+        const base = plankIdx % 2 === 0 ? W1 : W0;
+        const localY = y - plankStarts[plankIdx];
+        let shade = base;
+        if (localY === 0) shade = plankIdx % 2 === 0 ? W3 : W2;  // top highlight
+        else if (localY === 2) shade = plankIdx % 2 === 0 ? W0 : D1;  // bottom dark
+        fill(indent, y, W - indent * 2, 1, shade);
+      }
+
+      // Plank seams
+      [4, 7, 10, 13].forEach(y => {
+        if (y < H - 1) {
+          const indent = (arch[y] || 0) + 1;
+          fill(indent, y, W - indent * 2, 1, D2);
+        }
+      });
+
+      // Wood grain knots and highlights
+      const knots = [[10,2],[25,2],[38,5],[15,5],[8,8],[30,8],[20,11],[40,11]];
+      knots.forEach(([x,y]) => {
+        const indent = (arch[y] || 0) + 1;
+        if (x >= indent && x+1 < W-indent && y < H-1) {
+          dot(x, y, D1); dot(x+1, y, W4);
+        }
+      });
+      [2, 5, 8, 11].forEach(y => {
+        if (y < H-1) {
+          const indent = (arch[y] || 0) + 1;
+          for (let x = indent + 2; x < W - indent - 2; x += 5) {
+            dot(x, y, W3); if (x+1 < W-indent) dot(x+1, y, W4);
+          }
+        }
+      });
+
+      // Left highlight, right shadow
+      for (let y = 1; y < H - 1; y++) {
+        const indent = (arch[y] || 0) + 1;
+        dot(indent, y, W4);
+        dot(W - indent - 1, y, D2);
+      }
+
+      // === TOP ARCH GOLD TRIM (row 0 only) ===
+      const i0 = arch[0] || 0;
+      fill(i0, 0, W - i0*2, 1, G3);
+      // Arch side accents
+      for (let y = 0; y < 5; y++) {
+        const indent = arch[y] || 0;
+        if (indent > 0) { dot(indent, y, G2); dot(W - indent - 1, y, G0); }
+      }
+
+      // === MIDDLE GOLD BAND (rows 7-8, thin) ===
+      fill(1, 7, W-2, 1, G3);
+      fill(1, 8, W-2, 1, G0);
+      [6, 14, 22, 30, 38].forEach(x => { dot(x, 7, GD); dot(x, 8, G4); });
+
+      // === BOTTOM EDGE TRIM (row H-1) ===
+      fill(0, H-1, W, 1, G1);
+
+      // Corner accents
+      fill(1, H-3, 2, 1, G2); fill(1, H-4, 1, 2, G2);
+      fill(W-3, H-3, 2, 1, G2); fill(W-2, H-4, 1, 2, G0);
+
+      // Shine dots along top
+      for (let x = (arch[1]||0)+2; x < W-(arch[1]||0)-2; x += 3) dot(x, 1, W5);
+    }
+
+    function drawChestLock(canvas) {
+      const W = 8, H = 11;
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      const fill = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+      const dot = (x, y, c) => fill(x, y, 1, 1, c);
+
+      const O  = '#0a0504';
+      const GD = '#6c4c0c';
+      const G0 = '#8c6c14';
+      const G1 = '#ac8c1c';
+      const G2 = '#ccac2c';
+      const G3 = '#e8c83c';
+      const G4 = '#f8e060';
+      const KH = '#140a04';
+
+      // Hasp arch
+      fill(1, 0, 6, 1, O);
+      fill(0, 1, 1, 4, O); fill(7, 1, 1, 4, O);
+      dot(1, 0, G2); fill(2, 0, 4, 1, G3); dot(6, 0, G1);
+      fill(1, 1, 1, 3, G3); fill(6, 1, 1, 3, G0);
+      fill(2, 1, 4, 3, O);
+
+      // Lock plate
+      fill(0, 4, W, H-4, O);
+      fill(1, 5, W-2, H-6, G2);
+      fill(1, 5, W-2, 1, G4);
+      fill(1, 6, W-2, 1, G3);
+      fill(1, H-2, W-2, 1, G0);
+      // Keyhole
+      fill(3, 7, 2, 1, KH);
+      fill(3, 8, 2, 2, KH);
+      dot(4, 8, GD);
+      // Side accents
+      fill(1, 5, 1, H-6, G3);
+      fill(W-2, 5, 1, H-6, GD);
+    }
+
+    function initPixelArtChest() {
+      drawChestBody(document.getElementById('chest-body-canvas'));
+      drawChestLid(document.getElementById('chest-lid-canvas'));
+      drawChestLock(document.getElementById('chest-lock-canvas'));
+    }
+
+    initPixelArtChest();
+
+    // ══════════════════════════════════════════════════════
+    //  Ambient Particles
+    // ══════════════════════════════════════════════════════
+    function createAmbientParticles() {
+      const container = document.getElementById('particles-container');
+      const count = window.innerWidth < 768 ? 15 : 40;
+
+      for (let i = 0; i < count; i++) {
+        const particle = document.createElement('div');
+        particle.className = 'ambient-particle';
+
+        const x = Math.random() * 100;
+        const y = Math.random() * 100;
+        const duration = 4 + Math.random() * 6;
+        const delay = Math.random() * duration;
+        const dx = (Math.random() - 0.5) * 120;
+        const dy = -30 - Math.random() * 80;
+        const size = 2 + Math.random() * 4;
+        const maxOpacity = 0.3 + Math.random() * 0.5;
+
+        particle.style.cssText = `
+          left: ${x}%;
+          top: ${y}%;
+          width: ${size}px;
+          height: ${size}px;
+          --duration: ${duration}s;
+          --delay: ${-delay}s;
+          --dx: ${dx}px;
+          --dy: ${dy}px;
+          --max-opacity: ${maxOpacity};
+        `;
+
+        container.appendChild(particle);
+      }
+    }
+
+    // ══════════════════════════════════════════════════════
+    //  Burst Particles (chest open)
+    // ══════════════════════════════════════════════════════
+    function spawnBurstParticles(count) {
+      const wrapper = document.getElementById('chest-wrapper');
+      const rect = wrapper.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2 - 20;
+
+      for (let i = 0; i < count; i++) {
+        const particle = document.createElement('div');
+        particle.className = 'burst-particle';
+
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+        const distance = 60 + Math.random() * 120;
+        const size = 3 + Math.random() * 5;
+        const hue = 40 + Math.random() * 20;
+        const duration = 0.6 + Math.random() * 0.6;
+
+        particle.style.cssText = `
+          left: ${cx}px;
+          top: ${cy}px;
+          width: ${size}px;
+          height: ${size}px;
+          background: hsl(${hue}, 90%, 60%);
+          box-shadow: 0 0 ${size * 2}px hsl(${hue}, 90%, 60%);
+          position: fixed;
+        `;
+
+        document.body.appendChild(particle);
+
+        const destX = cx + Math.cos(angle) * distance;
+        const destY = cy + Math.sin(angle) * distance;
+
+        particle.animate([
+          { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+          { transform: `translate(${destX - cx}px, ${destY - cy}px) scale(0)`, opacity: 0 }
+        ], {
+          duration: duration * 1000,
+          easing: 'cubic-bezier(0, 0.5, 0.5, 1)',
+          fill: 'forwards'
+        });
+
+        setTimeout(() => particle.remove(), duration * 1000 + 100);
+      }
+    }
+
+    // ══════════════════════════════════════════════════════
+    //  Celebration Particles (accept)
+    // ══════════════════════════════════════════════════════
+    function spawnCelebrationParticles() {
+      const colors = ['#ffd700', '#ff6b35', '#4CAF50', '#e63946', '#ffd166', '#06d6a0'];
+
+      function burst() {
+        for (let i = 0; i < 50; i++) {
+          const particle = document.createElement('div');
+          particle.className = 'celebration-particle';
+
+          const x = Math.random() * window.innerWidth;
+          const size = 4 + Math.random() * 8;
+          const color = colors[Math.floor(Math.random() * colors.length)];
+          const duration = 2 + Math.random() * 2;
+          const drift = (Math.random() - 0.5) * 200;
+
+          particle.style.cssText = `
+            left: ${x}px;
+            top: -10px;
+            width: ${size}px;
+            height: ${size * (0.5 + Math.random())}px;
+            background: ${color};
+            box-shadow: 0 0 ${size}px ${color};
+          `;
+
+          document.body.appendChild(particle);
+
+          particle.animate([
+            { transform: `translate(0, 0) rotate(0deg)`, opacity: 1 },
+            { transform: `translate(${drift}px, ${window.innerHeight + 20}px) rotate(${360 + Math.random() * 360}deg)`, opacity: 0.3 }
+          ], {
+            duration: duration * 1000,
+            easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)',
+            fill: 'forwards'
+          });
+
+          setTimeout(() => particle.remove(), duration * 1000 + 100);
+        }
+      }
+
+      burst();
+      setTimeout(burst, 500);
+      setTimeout(burst, 1200);
+    }
+
+    // ══════════════════════════════════════════════════════
+    //  Initialize
+    // ══════════════════════════════════════════════════════
+    createAmbientParticles();
+  </script>
+</body>
+</html>
